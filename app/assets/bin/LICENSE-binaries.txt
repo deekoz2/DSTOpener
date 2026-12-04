@@ -1,0 +1,9 @@
+本 APP 内置的第三方二进制与来源：
+
+1. qemu-x86_64 — Ubuntu qemu-user-static 包（GPL-2.0/GPL-3.0）
+   源码: https://gitlab.com/qemu-project/qemu
+
+2. DepotDownloader（以 zip 形式分发、运行时解包）— SteamRE（GPL-3.0）
+   源码: https://github.com/SteamRE/DepotDownloader
+
+以上组件遵循其原始许可证分发；本 APP 其余代码遵循 Apache-2.0（见仓库根 LICENSE）。
