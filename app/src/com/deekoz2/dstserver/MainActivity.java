@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     File binDir;
     File dlDir;
     File rootfsDir;
+    File gbootDir;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,8 +87,10 @@ public class MainActivity extends Activity {
         binDir = new File(baseDir, "bin");
         dlDir = new File(baseDir, "dl");
         rootfsDir = new File(baseDir, "rootfs");
+        gbootDir = new File(baseDir, "gboot");
         binDir.mkdirs();
         dlDir.mkdirs();
+        gbootDir.mkdirs();
         setContentView(buildUi());
         refreshStatus();
         DSTService.ui = serviceListener();
@@ -323,7 +326,7 @@ public class MainActivity extends Activity {
 
         // qemu 模拟层自检：用 rootfs 里的 /bin/echo 跑一下（失败不阻断，真实测试在 ②）
         StringBuilder sb = new StringBuilder();
-        int rc = runQemuCapture(new String[]{ "bin/echo", "emulation-ok" }, sb);
+        int rc = runBox64Capture(new String[]{ "bin/echo", "emulation-ok" }, sb);
         String qemuOut = sb.toString().trim();
         if (qemuOut.length() > 0) {
             String[] ls = qemuOut.split("\n");
@@ -352,9 +355,10 @@ public class MainActivity extends Activity {
         deleteRecur(dstDir);
         dstDir.mkdirs();
         List<String> cmd = new ArrayList<String>();
-        cmd.add(binDir.getAbsolutePath() + "/qemu-x86_64");
-        cmd.add("-L");
-        cmd.add(rootfsDir.getAbsolutePath());
+        cmd.add(gbootDir.getAbsolutePath() + "/ld-linux-aarch64.so.1");
+        cmd.add("--library-path");
+        cmd.add(gbootDir.getAbsolutePath());
+        cmd.add(gbootDir.getAbsolutePath() + "/box64");
         cmd.add(ddDir.getAbsolutePath() + "/DepotDownloader");
         cmd.add("-app");
         cmd.add("343050");
@@ -369,7 +373,9 @@ public class MainActivity extends Activity {
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", new File(rootfsDir, "root").getAbsolutePath());
-        env.put("QEMU_STRACE", "1"); // 追踪 guest 系统调用，便于定位模拟层问题
+        env.put("BOX64_LD_LIBRARY_PATH", rootfsDir.getAbsolutePath()
+                + "/usr/lib/x86_64-linux-gnu:" + rootfsDir.getAbsolutePath() + "/lib/x86_64-linux-gnu");
+        env.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
         Process p = pb.start();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
         Pattern pct = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)%");
@@ -398,6 +404,20 @@ public class MainActivity extends Activity {
         chmodExec(out);
         File dd = new File(binDir, "depotdownloader-x64.zip");
         copyAsset("bin/depotdownloader-x64.zip", dd);
+        File rt = new File(binDir, "runtime-aarch64.tar.gz");
+        copyAsset("bin/runtime-aarch64.tar.gz", rt);
+        FileInputStream rtin = new FileInputStream(rt);
+        try {
+            Untar.extractTarGz(rtin, gbootDir, null);
+        } finally {
+            rtin.close();
+        }
+        File[] kids = gbootDir.listFiles();
+        if (kids != null) {
+            for (int i = 0; i < kids.length; i++) {
+                chmodExec(kids[i]);
+            }
+        }
     }
 
     void writeClusterConfig() throws Exception {
@@ -518,21 +538,25 @@ public class MainActivity extends Activity {
         }, 1500);
     }
 
-    int runQemuCapture(String[] guestCmd, StringBuilder out) throws Exception {
+    int runBox64Capture(String[] guestCmd, StringBuilder out) throws Exception {
         List<String> cmd = new ArrayList<String>();
-        cmd.add(binDir.getAbsolutePath() + "/qemu-x86_64");
-        cmd.add("-L");
-        cmd.add(rootfsDir.getAbsolutePath());
+        cmd.add(gbootDir.getAbsolutePath() + "/ld-linux-aarch64.so.1");
+        cmd.add("--library-path");
+        cmd.add(gbootDir.getAbsolutePath());
+        cmd.add(gbootDir.getAbsolutePath() + "/box64");
         for (int i = 0; i < guestCmd.length; i++) {
             cmd.add(guestCmd[i]);
         }
         ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.directory(rootfsDir); // 与 DSTService 运行方式一致（相对 guest 路径基于 rootfs）
+        pb.directory(rootfsDir);
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", new File(rootfsDir, "root").getAbsolutePath());
-        env.put("LD_LIBRARY_PATH", rootfsDir.getAbsolutePath() + "/usr/lib/x86_64-linux-gnu");
-        env.put("QEMU_STRACE", "1"); // 追踪 guest 系统调用，便于定位模拟层问题
+        env.put("BOX64_LD_LIBRARY_PATH", rootfsDir.getAbsolutePath()
+                + "/usr/lib/x86_64-linux-gnu:" + rootfsDir.getAbsolutePath() + "/lib/x86_64-linux-gnu");
+        env.put("LD_LIBRARY_PATH", env.get("BOX64_LD_LIBRARY_PATH"));
+        // Android 10 seccomp 不放行 rseq，禁用 glibc 的 rseq 注册（否则进程启动即被杀）
+        env.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
         Process p = pb.start();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
         String line;
