@@ -313,7 +313,7 @@ public class MainActivity extends Activity {
         log("✓ rootfs 解压完成");
 
         // 兼容库覆盖（curl-gnutls/krb5/openssl 等运行时依赖）
-        InputStream cs = getAssets().open("bin/compat-amd64.tar.gz");
+        InputStream cs = getAssets().open("bin/compat-amd64.tarpack");
         try {
             Untar.extractTarGz(cs, rootfsDir, null);
         } finally {
