@@ -29,7 +29,7 @@ jar cf "$OUT/dex/classes.jar" -C "$OUT/classes" .
 echo "[3/5] aapt 打包（含 qemu / DepotDownloader / 兼容库资产）"
 aapt package -f -M AndroidManifest.xml -I "$SDK_JAR" -A assets -S res \
   --min-sdk-version 24 --target-sdk-version 28 \
-  --version-code 1 --version-name 1.0.0 \
+  --version-code 2 --version-name 1.0.1 \
   -F "$OUT/dst-launcher-unsigned.apk"
 (cd "$OUT/dex" && zip -q -u ../dst-launcher-unsigned.apk classes.dex)
 
