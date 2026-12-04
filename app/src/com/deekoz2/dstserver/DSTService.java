@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * 饥荒（DST）服务器进程托管服务：
- * qemu-x86_64 拉起 amd64 rootfs 内的 64 位专用服务器（bin64），
+ * box64 动态翻译拉起 amd64 rootfs 内的 64 位专用服务器（bin64），
  * 前台通知保持存活，控制台输出回传界面（缓存最近 400 行）。
  */
 public class DSTService extends Service {
@@ -83,11 +83,11 @@ public class DSTService extends Service {
                     .getString("cluster", "MyDediServer");
 
             List<String> cmd = new ArrayList<String>();
-            cmd.add(new File(bin, "qemu-x86_64").getAbsolutePath());
-            cmd.add("-L");
-            cmd.add(rootfs.getAbsolutePath());
-            cmd.add("-w");
-            cmd.add("/opt/dst/bin64");
+            File gboot = new File(base, "gboot");
+            cmd.add(new File(gboot, "ld-linux-aarch64.so.1").getAbsolutePath());
+            cmd.add("--library-path");
+            cmd.add(gboot.getAbsolutePath());
+            cmd.add(new File(gboot, "box64").getAbsolutePath());
             cmd.add("./dontstarve_dedicated_server_nullrenderer_x64");
             cmd.add("-conf_dir");
             cmd.add(".klei/DoNotStarveTogether");
@@ -103,7 +103,9 @@ public class DSTService extends Service {
             env.put("HOME", "/root");
             env.put("TMPDIR", "/tmp");
             env.put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
-            env.put("LD_LIBRARY_PATH", "/opt/dst/bin64/lib64:/usr/lib/x86_64-linux-gnu");
+            env.put("BOX64_LD_LIBRARY_PATH", "/opt/dst/bin64/lib64:/usr/lib/x86_64-linux-gnu");
+            env.put("LD_LIBRARY_PATH", rootfs.getAbsolutePath() + "/opt/dst/bin64/lib64:"
+                    + rootfs.getAbsolutePath() + "/usr/lib/x86_64-linux-gnu");
             env.put("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
 
             proc = pb.start();
@@ -191,7 +193,7 @@ public class DSTService extends Service {
                     append("进程未响应，强制结束…");
                 }
                 killByName("dontstarve_dedicated");
-                killByName("qemu-x86_64");
+                killByName("box64");
                 try {
                     Thread.sleep(1000);
                 } catch (InterruptedException ignore) {
