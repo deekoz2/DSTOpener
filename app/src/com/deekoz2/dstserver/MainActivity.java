@@ -323,7 +323,7 @@ public class MainActivity extends Activity {
 
         // qemu 模拟层自检：用 rootfs 里的 /bin/echo 跑一下（失败不阻断，真实测试在 ②）
         StringBuilder sb = new StringBuilder();
-        int rc = runQemuCapture(new String[]{ rootfsDir.getAbsolutePath() + "/bin/echo", "emulation-ok" }, sb);
+        int rc = runQemuCapture(new String[]{ "bin/echo", "emulation-ok" }, sb);
         String qemuOut = sb.toString().trim();
         if (qemuOut.length() > 0) {
             String[] ls = qemuOut.split("\n");
@@ -396,6 +396,8 @@ public class MainActivity extends Activity {
         File out = new File(binDir, "qemu-x86_64");
         copyAsset("bin/qemu-x86_64", out);
         chmodExec(out);
+        File dd = new File(binDir, "depotdownloader-x64.zip");
+        copyAsset("bin/depotdownloader-x64.zip", dd);
     }
 
     void writeClusterConfig() throws Exception {
@@ -525,9 +527,11 @@ public class MainActivity extends Activity {
             cmd.add(guestCmd[i]);
         }
         ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(rootfsDir); // 与 DSTService 运行方式一致（相对 guest 路径基于 rootfs）
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", new File(rootfsDir, "root").getAbsolutePath());
+        env.put("LD_LIBRARY_PATH", rootfsDir.getAbsolutePath() + "/usr/lib/x86_64-linux-gnu");
         env.put("QEMU_STRACE", "1"); // 追踪 guest 系统调用，便于定位模拟层问题
         Process p = pb.start();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
