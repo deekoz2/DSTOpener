@@ -104,6 +104,7 @@ public class DSTService extends Service {
             env.put("TMPDIR", "/tmp");
             env.put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
             env.put("BOX64_LD_LIBRARY_PATH", "/opt/dst/bin64/lib64:/usr/lib/x86_64-linux-gnu");
+            env.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
             env.put("LD_LIBRARY_PATH", rootfs.getAbsolutePath() + "/opt/dst/bin64/lib64:"
                     + rootfs.getAbsolutePath() + "/usr/lib/x86_64-linux-gnu");
             env.put("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
