@@ -321,12 +321,23 @@ public class MainActivity extends Activity {
         }
         log("✓ 兼容库就绪");
 
-        // qemu 模拟层自检：用 rootfs 里的 /bin/echo 跑一下
-        int rc = runQemuCapture(new String[]{ rootfsDir.getAbsolutePath() + "/bin/echo", "emulation-ok" }, null);
-        if (rc != 0) {
-            throw new Exception("qemu 模拟层自检失败（exit=" + rc + "），请反馈日志");
+        // qemu 模拟层自检：用 rootfs 里的 /bin/echo 跑一下（失败不阻断，真实测试在 ②）
+        StringBuilder sb = new StringBuilder();
+        int rc = runQemuCapture(new String[]{ rootfsDir.getAbsolutePath() + "/bin/echo", "emulation-ok" }, sb);
+        String qemuOut = sb.toString().trim();
+        if (qemuOut.length() > 0) {
+            String[] ls = qemuOut.split("\n");
+            for (int i = 0; i < ls.length && i < 12; i++) {
+                log("  [qemu] " + ls[i]);
+            }
         }
-        log("✓ 模拟层自检通过");
+        if (rc == 0) {
+            log("✓ 模拟层自检通过");
+        } else {
+            log("⚠ 模拟层自检失败（exit=" + rc + " = "
+                    + (rc > 128 ? "被信号 " + (rc - 128) + " 终止" : "正常退出码") + "），继续初始化");
+            log("  （exit=159 通常是 Android seccomp 拦截了某系统调用，详见上方 [qemu] 追踪行）");
+        }
 
         // 解压 DepotDownloader（x64 自包含版）进 rootfs
         File ddZip = new File(binDir, "depotdownloader-x64.zip");
@@ -358,6 +369,7 @@ public class MainActivity extends Activity {
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", new File(rootfsDir, "root").getAbsolutePath());
+        env.put("QEMU_STRACE", "1"); // 追踪 guest 系统调用，便于定位模拟层问题
         Process p = pb.start();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
         Pattern pct = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)%");
@@ -516,6 +528,7 @@ public class MainActivity extends Activity {
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", new File(rootfsDir, "root").getAbsolutePath());
+        env.put("QEMU_STRACE", "1"); // 追踪 guest 系统调用，便于定位模拟层问题
         Process p = pb.start();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
         String line;
