@@ -405,7 +405,7 @@ public class MainActivity extends Activity {
         File dd = new File(binDir, "depotdownloader-x64.zip");
         copyAsset("bin/depotdownloader-x64.zip", dd);
         File rt = new File(binDir, "runtime-aarch64.tar.gz");
-        copyAsset("bin/runtime-aarch64.tar.gz", rt);
+        copyAsset("bin/runtime-aarch64.tarpack", rt);
         FileInputStream rtin = new FileInputStream(rt);
         try {
             Untar.extractTarGz(rtin, gbootDir, null);
